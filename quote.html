@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your quote</title>
+<link rel="stylesheet" href="/fonts.css">
+<style>
+:root{color-scheme:dark;--go:#2dc079;--mono:"Geist Mono",ui-monospace,Menlo,monospace;--dim:#85858c;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;margin:0;min-width:0}[hidden]{display:none!important}
+html{background:#0a070a}
+body{font:400 18px/1.3 "Host Grotesk",-apple-system,"Segoe UI",sans-serif;color:#fff;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.scene{min-height:100svh;padding:28px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(620px 420px at 50% 0,#1b181b,#0a070a);overflow:hidden}
+.mono{font:400 12px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
+/* quote */
+.card{width:min(384px,100%);margin-top:24px;padding:24px 24px 27px;border-radius:21px;background:linear-gradient(#16171d,#101113);border:1px solid #25262b;box-shadow:0 30px 60px rgba(0,0,0,.55)}
+h1{font-size:clamp(27px,8vw,31px);line-height:1.15;font-weight:500;letter-spacing:-.03em;margin:11px 0 21px}
+.opt{display:flex;align-items:center;gap:13px;width:100%;min-height:58px;padding:0;text-align:left;border-top:1px solid #1f2025;font-size:18.500px;letter-spacing:-.01em}
+.opt i{margin-left:auto;font:400 14px var(--mono);color:#77777e;transition:color .3s;white-space:nowrap}
+.opt b{flex:none;width:43px;height:25px;border-radius:99px;background:#292a2f;position:relative;transition:background .3s}
+.opt b::after{content:"";position:absolute;left:2.500px;top:2.500px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .35s var(--ease)}
+.opt[aria-checked=true] i{color:var(--go)}.opt[aria-checked=true] b{background:var(--go)}.opt[aria-checked=true] b::after{transform:translateX(18px)}
+.opt:disabled{cursor:default;color:inherit}
+.tot{display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid #1f2025;padding:15px 0 40px}
+#total{font-size:44px;line-height:1.05;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+#accept{width:100%;height:56px;border-radius:99px;background:#fff;color:#0c0c0e;font-size:19.500px;font-weight:500;letter-spacing:-.01em;transition:background .35s,transform .15s}
+#accept:active{transform:scale(.98)}#accept.done{background:var(--go)}#accept:disabled{color:#0c0c0e}
+#msg{color:#ff9d92;font-size:15px;margin-top:14px}#msg:empty{display:none}#tell{color:var(--dim);font-size:14px;max-width:384px;text-align:center;margin-top:20px}
+.in{animation:in .6s var(--ease) both;animation-delay:var(--d,0s)}@keyframes in{from{opacity:0;transform:translateY(14px)}}
+@media(max-width:385px){.scene{padding:24px 14px}.card{padding:22px 18px}.opt{font-size:16px;gap:9px}.opt i{font-size:13px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="scene" id="quote">
+  <p class="mono in">Interactive quote</p>
+  <section class="card in" style="--d:.1s" id="card">
+    <p class="mono" id="job"></p><h1>Choose your finish</h1>
+    <div id="opts"></div>
+    <div class="tot in" style="--d:.55s"><span class="mono">Total</span><span id="total" aria-live="polite"></span></div>
+    <button id="accept"></button><p id="msg" role="alert"></p>
+  </section>
+  <p id="tell" hidden></p>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),gbp=p=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',minimumFractionDigits:p%100?2:0}).format(p/100);
+const REAL=location.pathname.match(/^\/q\/([\w-]+)$/),api=REAL&&'/api/quote/'+REAL[1];
+let q={job:'Kitchen extension',base:4820000,status:'sent',extras:[{id:1,name:'Bi-fold doors',price:470000},{id:2,name:'Underfloor heating',price:250000},{id:3,name:'Roof lantern',price:310000}]};
+let shown=0,raf,queue=Promise.resolve(),told=false;
+const total=()=>q.base+q.extras.reduce((t,e)=>t+(e.chosen?e.price:0),0),picked=()=>q.extras.filter(e=>e.chosen).map(e=>e.id);
+const call=async(path,data)=>{const r=await fetch(api+path,data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{}),j=await r.json();if(!r.ok)throw Error(j.error);return j};
+function money(){const a=shown,b=total(),t0=performance.now();cancelAnimationFrame(raf);if(!a||a===b||matchMedia('(prefers-reduced-motion:reduce)').matches){shown=b;$('total').textContent=gbp(b);return}
+  (function f(t){const p=Math.min(1,Math.max(0,(t-t0)/600));shown=p<1?Math.round((a+(b-a)*(1-(1-p)**3))/100)*100:b;$('total').textContent=gbp(shown);if(p<1)raf=requestAnimationFrame(f)})(t0)}
+function draw(){const lock=q.status!=='sent';[...$('opts').children].forEach((b,i)=>{b.setAttribute('aria-checked',!!q.extras[i].chosen);b.disabled=lock});
+  $('accept').textContent={sent:'Accept quote',accepted:'Quote accepted ✓',expired:'Quote expired'}[q.status];$('accept').classList.toggle('done',q.status==='accepted');$('accept').disabled=lock&&!!REAL;money()}
+function build(){$('job').textContent='Quote · '+q.job;$('opts').replaceChildren(...q.extras.map((e,i)=>{const b=document.createElement('button'),p=document.createElement('i');b.className='opt in';b.style.setProperty('--d',.25+i*.1+'s');b.setAttribute('role','switch');p.textContent='+'+gbp(e.price);b.append(e.name,p,document.createElement('b'));b.onclick=()=>{e.chosen=!e.chosen;draw();save()};return b}));draw()}
+function save(){if(!REAL)return;const ids=picked();$('msg').textContent='';queue=queue.then(()=>call('/choose',{extras:ids})).catch(()=>{$('msg').textContent='That change did not save. Check your connection and try again.'})}
+$('accept').onclick=async()=>{if(!REAL){q.status=q.status==='sent'?'accepted':'sent';if(q.status==='sent')q.extras.forEach(e=>e.chosen=false);return draw()}
+  $('accept').disabled=true;await queue;try{q=await call('/accept',{extras:picked()});draw()}catch(e){$('msg').textContent=e.message||'That did not go through. Please try again.';$('accept').disabled=false}};
+function seen(){if(REAL&&$('job').textContent&&!told&&document.visibilityState==='visible'&&!navigator.webdriver){told=true;call('/seen',{}).catch(()=>{told=false})}}
+document.addEventListener('visibilitychange',seen);
+if(REAL){$('card').hidden=true;
+  call('').then(d=>{q=d;$('card').hidden=false;build();$('tell').textContent=q.business+' is told when you open, change or accept this quote.';$('tell').hidden=false;setTimeout(seen,1500)}).catch(e=>{$('tell').textContent=e.message||'Could not load this quote.';$('tell').hidden=false})}
+else build();
+}
+</script>
+</body>
+</html>
